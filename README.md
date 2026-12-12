@@ -16,6 +16,8 @@ interval, and the alarm keeps ringing at that cadence until you switch it off.
 - Lives in the menu bar, with the next alarms one click away
 - Repeats every `90s`, `5m`, `1h 30m` or any other interval
 - Rings until you stop it from the notification, or for a set time per alarm
+- Clears its notification when ringing ends, and leaves a quiet "Missed" notice
+  when nobody stops it
 - Shows a live countdown to each alarm's next ring
 - Turns alarms on and off with a switch
 - Duplicates an alarm from its right-click menu
@@ -41,6 +43,11 @@ Or download `Relarm.dmg` from the
 Relarm into Applications. Gatekeeper blocks the first launch of a downloaded
 app that isn't notarized. Open System Settings › Privacy & Security and click
 Open Anyway.
+
+macOS shows Relarm's notifications as Temporary banners, which hide after a
+few seconds. For an alarm that stays on screen until you stop it, choose
+Persistent in System Settings › Notifications › Relarm. Relarm offers to open
+that page the first time it notices the Temporary style.
 
 ## Build from source
 
