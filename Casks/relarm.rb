@@ -1,6 +1,6 @@
 cask "relarm" do
   version "0.9.0"
-  sha256 "eb0b745f48ba519adbf865397b4c0df6f619441cf73ae8c88db3455495c55a3b"
+  sha256 "91dec1b85d5115ffa94083cdabcafd7b74259f8a8cac2ad33e58af9e82771ccb"
 
   url "https://github.com/nikhilweee/relarm/releases/download/v#{version}/Relarm.zip"
   name "Relarm"
