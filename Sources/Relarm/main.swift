@@ -6,13 +6,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private enum NotificationAction {
         static let category = "RELARM_ALARM"
         static let stop = "RELARM_STOP"
+        static let missed = "RELARM_MISSED"
     }
 
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var alarms: [AlarmConfiguration] = []
     private var timers: [UUID: Timer] = [:]
     // One alarm rings at a time: a new one takes over from whatever is ringing.
-    private var ringing: (id: UUID, sound: NSSound)?
+    private var ringing: (id: UUID, sound: NSSound, notificationID: String)?
     private var ringTimeout: Timer?
     private var listWindow: AlarmListWindowController?
     private let updater = Updater()
@@ -245,11 +246,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     private func deliverAlarm(for alarm: AlarmConfiguration, nextAlarm: AlarmConfiguration?) {
         let center = UNUserNotificationCenter.current()
+        let notificationID = "relarm.ring.\(UUID().uuidString)"
         center.getNotificationSettings { [weak self] settings in
             let canNotify = [.authorized, .provisional].contains(settings.authorizationStatus)
             // The sound needs no permission. It loops only when a notification offers Stop.
             DispatchQueue.main.async {
-                self?.playAlarmSound(for: alarm, loops: canNotify)
+                self?.playAlarmSound(for: alarm, loops: canNotify, notificationID: notificationID)
             }
             guard canNotify else { return }
             let content = UNMutableNotificationContent()
@@ -263,7 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             }
             content.categoryIdentifier = NotificationAction.category
             content.userInfo = ["alarmID": alarm.id.uuidString]
-            let request = UNNotificationRequest(identifier: "relarm.ring.\(UUID().uuidString)", content: content, trigger: nil)
+            let request = UNNotificationRequest(identifier: notificationID, content: content, trigger: nil)
             center.add(request)
         }
     }
@@ -277,19 +279,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         center.setNotificationCategories([category])
     }
 
-    private func playAlarmSound(for alarm: AlarmConfiguration, loops: Bool) {
+    private func playAlarmSound(for alarm: AlarmConfiguration, loops: Bool, notificationID: String) {
         stopRinging()
         guard let sound = NSSound(named: NSSound.Name(alarm.soundName)) else { return }
         sound.loops = loops
         sound.play()
-        ringing = (alarm.id, sound)
-        // An unattended loop stops after the alarm's ring duration; the notification stays.
+        ringing = (alarm.id, sound, notificationID)
+        // An unattended loop stops after the alarm's ring duration, and takes its notification with it.
         guard loops, alarm.ringDuration > 0 else { return }
         let timer = Timer(timeInterval: TimeInterval(alarm.ringDuration), repeats: false) { [weak self] _ in
             self?.stopRinging()
+            self?.postMissedNotice(for: alarm)
         }
         RunLoop.main.add(timer, forMode: .common)
         ringTimeout = timer
+    }
+
+    // A record in Notification Center of an alarm nobody stopped, since its alert is gone.
+    private func postMissedNotice(for alarm: AlarmConfiguration) {
+        let content = UNMutableNotificationContent()
+        content.title = "Missed: \(alarm.name) (\(clockLabel(alarm.nextFireDate)))"
+        content.categoryIdentifier = NotificationAction.missed
+        // Passive skips the on-screen alert and the sound, so the notice only waits in the list.
+        content.interruptionLevel = .passive
+        let request = UNNotificationRequest(identifier: "relarm.missed.\(UUID().uuidString)", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
     }
 
     // Deleting or turning off an alarm silences it only if it is the one ringing.
@@ -301,19 +315,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         ringTimeout?.invalidate()
         ringTimeout = nil
         ringing?.sound.stop()
+        // Alerts stay on screen until dismissed, so one left behind would claim the alarm still rings.
+        if let id = ringing?.notificationID {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
+        }
         ringing = nil
     }
 
     private func requestNotificationsIfNeeded() {
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { [weak self] settings in
-            if settings.authorizationStatus == .notDetermined {
-                center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-                    if !granted { DispatchQueue.main.async { self?.showError("Enable notifications in System Settings to receive Relarm alerts.") } }
-                }
-            } else if settings.authorizationStatus == .denied {
+            let showDenied = {
                 DispatchQueue.main.async { self?.showError("Enable notifications in System Settings to receive Relarm alerts.") }
             }
+            switch settings.authorizationStatus {
+            case .notDetermined:
+                center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                    // A fresh grant always starts as Temporary, so the style needs no second look.
+                    granted ? self?.suggestPersistentAlertsIfNeeded() : showDenied()
+                }
+            case .denied:
+                showDenied()
+            default:
+                if settings.alertStyle == .banner { self?.suggestPersistentAlertsIfNeeded() }
+            }
+        }
+    }
+
+    // macOS defaults every app to Temporary banners, and ignores Info.plist hints
+    // for apps without a Developer ID, so the user has to pick Persistent. Ask once.
+    private func suggestPersistentAlertsIfNeeded() {
+        DispatchQueue.main.async {
+            guard !Prefs.persistentAlertsTipShown else { return }
+            Prefs.persistentAlertsTipShown = true
+            let alert = NSAlert()
+            alert.messageText = "Keep alarms on screen"
+            alert.informativeText = "Relarm's notifications are set to Temporary, so they hide after a few seconds. "
+                + "Choose Persistent to keep a ringing alarm on screen."
+            alert.addButton(withTitle: "Open Settings")
+            alert.addButton(withTitle: "Not Now")
+            activateApp()
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            openNotificationSettings()
         }
     }
 
@@ -346,7 +389,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner])
+        let missed = notification.request.content.categoryIdentifier == NotificationAction.missed
+        completionHandler(missed ? [.list] : [.banner])
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

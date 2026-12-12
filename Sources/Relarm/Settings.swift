@@ -11,6 +11,7 @@ enum Prefs {
     static let checksForUpdatesKey = "checksForUpdates"
     static let lastUpdateCheckKey = "lastUpdateCheck"
     static let skippedVersionKey = "skippedVersion"
+    static let persistentAlertsTipShownKey = "persistentAlertsTipShown"
 
     static let fallbackInterval = 5 * 60
 
@@ -79,6 +80,11 @@ enum Prefs {
     static var skippedVersion: String? {
         get { UserDefaults.standard.string(forKey: skippedVersionKey) }
         set { UserDefaults.standard.set(newValue, forKey: skippedVersionKey) }
+    }
+
+    static var persistentAlertsTipShown: Bool {
+        get { UserDefaults.standard.bool(forKey: persistentAlertsTipShownKey) }
+        set { UserDefaults.standard.set(newValue, forKey: persistentAlertsTipShownKey) }
     }
 }
 

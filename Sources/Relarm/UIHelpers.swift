@@ -74,6 +74,14 @@ final class SheetWindow: NSWindow {
     override func cancelOperation(_ sender: Any?) { onCancel?() }
 }
 
+// Opens Relarm's own page under System Settings › Notifications.
+func openNotificationSettings() {
+    let id = Bundle.main.bundleIdentifier ?? ""
+    if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") {
+        NSWorkspace.shared.open(url)
+    }
+}
+
 func activateApp() {
     if #available(macOS 14.0, *) {
         NSApp.activate()
