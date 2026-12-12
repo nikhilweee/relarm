@@ -34,11 +34,11 @@ final class AlarmListWindowController: NSObject, NSWindowDelegate {
 
     override init() {
         super.init()
-        addColumn(Column.time, width: 105)
+        addColumn(Column.time, width: 105 + Metrics.listRowInset)
         addColumn(Column.name, width: 160, resizes: true)
         addColumn(Column.next, width: 115)
         addColumn(Column.interval, width: 135)
-        addColumn(Column.toggle, width: 50)
+        addColumn(Column.toggle, width: 50 + Metrics.listRowInset)
         tableView.headerView = nil
         tableView.style = .inset
         tableView.rowHeight = 44
@@ -255,7 +255,8 @@ extension AlarmListWindowController: NSTableViewDataSource, NSTableViewDelegate 
         }
         // Font is fixed per column, so a recycled cell always has the right one.
         let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? LabelCellView
-            ?? LabelCellView(identifier: identifier, font: font(for: identifier))
+            ?? LabelCellView(identifier: identifier, font: font(for: identifier),
+                             leadingInset: identifier == Column.time ? Metrics.listRowInset : 0)
         cell.textField?.stringValue = text(for: identifier, alarm: alarm)
         cell.textField?.textColor = color(for: identifier, alarm: alarm)
         return cell
@@ -314,7 +315,7 @@ final class AlarmTableView: NSTableView {
 }
 
 private final class LabelCellView: NSTableCellView {
-    init(identifier: NSUserInterfaceItemIdentifier, font: NSFont) {
+    init(identifier: NSUserInterfaceItemIdentifier, font: NSFont, leadingInset: CGFloat = 0) {
         super.init(frame: .zero)
         self.identifier = identifier
         let label = NSTextField(labelWithString: "")
@@ -325,7 +326,7 @@ private final class LabelCellView: NSTableCellView {
         addSubview(label)
         textField = label
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: leadingInset),
             label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -355,7 +356,7 @@ private final class ToggleCellView: NSTableCellView {
         toggle.translatesAutoresizingMaskIntoConstraints = false
         addSubview(toggle)
         NSLayoutConstraint.activate([
-            toggle.trailingAnchor.constraint(equalTo: trailingAnchor),
+            toggle.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.listRowInset),
             toggle.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
     }

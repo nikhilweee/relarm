@@ -10,6 +10,8 @@ enum Metrics {
     static let controlWidth: CGFloat = 220
     static let contentWidth: CGFloat = 380
     static let rowLabelSpacing: CGFloat = 12
+    // Gap between a list row's selection highlight and its first and last cells.
+    static let listRowInset: CGFloat = 8
     // Lines a borderless date picker's text up with a rounded text field's.
     static let timePickerInset: CGFloat = 0
     // What's left for hint and error text sharing a row with the label column.
