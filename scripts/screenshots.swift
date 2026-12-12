@@ -27,7 +27,7 @@ func at(_ h: Int, _ m: Int) -> Int { h * 3600 + m * 60 }
 // The Next column counts down from the real clock, so fire dates are relative to now.
 let now = Date().addingTimeInterval(-1)
 let alarms = [
-    AlarmConfiguration(name: "Stretch", secondsSinceMidnight: at(9, 0), interval: 45 * 60,
+    AlarmConfiguration(name: "Stretch", secondsSinceMidnight: at(10, 0), interval: 45 * 60,
                        nextFireDate: now.addingTimeInterval(5 * 60)),
     AlarmConfiguration(name: "Drink water", secondsSinceMidnight: at(9, 30), interval: 60 * 60,
                        nextFireDate: now.addingTimeInterval(20 * 60)),
